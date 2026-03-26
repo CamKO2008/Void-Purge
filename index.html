@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>VOID PURGE</title>
+    <style>
+        body { margin: 0; background: #050505; color: #fff; font-family: monospace; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+        canvas { border: 2px solid #333; box-shadow: 0 0 20px rgba(255,0,0,0.2); background: #000; cursor: none; }
+        .ui { position: absolute; top: 20px; text-align: center; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div class="ui">
+        <h2 id="msg">VOID PURGE</h2>
+        <p>ARROWS to Move | Lure PURPLE into RED | Don't touch anything.</p>
+        <p id="stats">Targets Left: 10</p>
+    </div>
+    <canvas id="game"></canvas>
+
+<script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const msg = document.getElementById('msg');
+    const stats = document.getElementById('stats');
+
+    canvas.width = 800;
+    canvas.height = 600;
+
+    let player = { x: 400, y: 300, size: 8, speed: 4, color: '#00f0ff' };
+    let seeker = { x: 100, y: 100, size: 12, speed: 2.5, color: '#bf00ff' };
+    let targets = [];
+    let keys = {};
+    let gameOver = false;
+
+    function init() {
+        targets = [];
+        for(let i=0; i<10; i++) {
+            targets.push({
+                x: Math.random() * (canvas.width - 40) + 20,
+                y: Math.random() * (canvas.height - 40) + 20,
+                size: 15
+            });
+        }
+    }
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function update() {
+        if (gameOver) return;
+
+        // Player Movement
+        if (keys['ArrowUp'] || keys['KeyW']) player.y -= player.speed;
+        if (keys['ArrowDown'] || keys['KeyS']) player.y += player.speed;
+        if (keys['ArrowLeft'] || keys['KeyA']) player.x -= player.speed;
+        if (keys['ArrowRight'] || keys['KeyD']) player.x += player.speed;
+
+        // Seeker AI (Slowly follows player)
+        let dx = player.x - seeker.x;
+        let dy = player.y - seeker.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+        seeker.x += (dx/dist) * seeker.speed;
+        seeker.y += (dy/dist) * seeker.speed;
+
+        // Collision: Player vs Seeker (Death)
+        if (dist < player.size + seeker.size) end("SQUASHED BY THE SEEKER");
+
+        // Collision: Player vs Targets (Death)
+        targets.forEach(t => {
+            let tdx = player.x - t.x;
+            let tdy = player.y - t.y;
+            if (Math.sqrt(tdx*tdx + tdy*tdy) < player.size + t.size) end("CONTACT FATAL");
+        });
+
+        // Collision: Seeker vs Targets (Clear)
+        targets = targets.filter(t => {
+            let sdx = seeker.x - t.x;
+            let sdy = seeker.y - t.y;
+            let hit = Math.sqrt(sdx*sdx + sdy*sdy) < seeker.size + t.size;
+            return !hit;
+        });
+
+        stats.innerText = `Targets Left: ${targets.length}`;
+        if (targets.length === 0) end("BOARD CLEARED", "#00ff00");
+    }
+
+    function draw() {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // Motion blur effect
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Player
+        ctx.shadowBlur = 10; ctx.shadowColor = player.color;
+        ctx.fillStyle = player.color;
+        ctx.beginPath(); ctx.arc(player.x, player.y, player.size, 0, Math.PI*2); ctx.fill();
+
+        // Draw Seeker
+        ctx.shadowColor = seeker.color;
+        ctx.fillStyle = seeker.color;
+        ctx.beginPath(); ctx.arc(seeker.x, seeker.y, seeker.size, 0, Math.PI*2); ctx.fill();
+
+        // Draw Targets
+        ctx.shadowColor = '#ff0044';
+        ctx.fillStyle = '#ff0044';
+        targets.forEach(t => {
+            ctx.beginPath(); ctx.arc(t.x, t.y, t.size, 0, Math.PI*2); ctx.fill();
+        });
+        
+        ctx.shadowBlur = 0;
+        requestAnimationFrame(() => { update(); draw(); });
+    }
+
+    function end(txt, color = "#ff0000") {
+        gameOver = true;
+        msg.innerText = txt;
+        msg.style.color = color;
+        stats.innerText = "Press F5 to Restart";
+    }
+
+    init();
+    draw();
+</script>
+</body>
+</html>
